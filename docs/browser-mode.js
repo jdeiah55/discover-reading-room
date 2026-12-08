@@ -1,7 +1,7 @@
 'use strict';
 (() => {
  const query=new URLSearchParams(location.search),mode=query.get('demo')==='1'?'demo':query.get('mode')==='previous'?'previous':'personal';
- const prefix=mode==='demo'?'discover-demo-v1:':mode==='personal'?'discover-personal-v2:':'';
+ const prefix=mode==='demo'?'discover-midterm-demo-v1:':mode==='personal'?'discover-midterm-personal-v1:':'discover-midterm-previous-v1:';
  window.DiscoverStorage={scope:prefix,mode,getItem:key=>localStorage.getItem(prefix+key),setItem:(key,value)=>localStorage.setItem(prefix+key,value),removeItem:key=>localStorage.removeItem(prefix+key)};
  window.addEventListener('DOMContentLoaded',()=>{
   const host=document.getElementById('library-import');if(!host)return;

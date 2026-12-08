@@ -1,2 +1,0 @@
-jszip 3.10.2
-Source: https://registry.npmjs.org/jszip/-/jszip-3.10.2.tgz

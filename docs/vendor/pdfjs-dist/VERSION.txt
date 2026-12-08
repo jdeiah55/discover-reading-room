@@ -1,2 +1,0 @@
-pdfjs-dist 6.5.438
-Source: https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.5.438.tgz

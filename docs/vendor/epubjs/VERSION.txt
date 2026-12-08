@@ -1,2 +1,0 @@
-epubjs 0.3.93
-Source: https://registry.npmjs.org/epubjs/-/epubjs-0.3.93.tgz

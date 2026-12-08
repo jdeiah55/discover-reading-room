@@ -1,2 +1,0 @@
-page-flip 2.0.7
-Source: https://registry.npmjs.org/page-flip/-/page-flip-2.0.7.tgz

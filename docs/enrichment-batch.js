@@ -4,13 +4,13 @@
  box.innerHTML='<h3>A richer shelf, without the paperwork.</h3><p>Automatically add clearly supported details across your library. Uncertain suggestions stay aside; your own notes and reviewed data are kept.</p><label class="batch-ai-choice"><input type="checkbox" id="batch-use-ai" checked> Find more story details with AI</label><label class="batch-ai-choice"><input type="checkbox" id="batch-auto-new"> Keep new books updated after I add them</label><div class="batch-actions"><button type="button" id="enrich-library" class="gold-button">Automatically enrich my library ✧</button><button type="button" id="batch-pause" class="outline-button" hidden>Pause</button><button type="button" id="batch-resume" class="outline-button" hidden>Resume library queue</button><button type="button" id="batch-undo" class="text-button" hidden>Undo automatic labels from this run</button></div><p id="batch-status" role="status" aria-live="polite"></p><progress id="batch-progress" max="5" value="0" hidden aria-label="Library enrichment progress"></progress><label id="batch-history-label" hidden>Earlier results <select id="batch-history"></select></label><div id="batch-results"></div>';
  panel.querySelector('p').after(box);
  const $=id=>document.getElementById(id),KEY='discover-enrichment-batches-v1';
- let saved={job:null,done:[],autoDone:[],reviewed:[],history:[],processed:{},held:{},isbnDone:{},disabledRuns:[],itemKeys:{},identityVersion:2,automationVersion:1,autoNew:true,queue:null},job=null,poll=null,nextTimer=null,csrf='',busy=false,applying=false,advancing=false,notice='',ownsWriter=false,writerAttempt=null,autoTimer=null;
+ let saved={job:null,done:[],autoDone:[],reviewed:[],history:[],processed:{},held:{},disabledRuns:[],itemKeys:{},identityVersion:2,automationVersion:1,autoNew:true,queue:null},job=null,poll=null,nextTimer=null,csrf='',busy=false,applying=false,advancing=false,notice='',ownsWriter=false,writerAttempt=null,autoTimer=null;
  const identity=b=>BookCore.normalize(String(b.title).replace(/\s*\([^)]*(?:#\d|book\s*\d)[^)]*\)\s*$/i,''))+'|'+BookCore.normalize(b.author);
  const validID=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
  const strings=x=>Array.isArray(x)?x.filter(v=>typeof v==='string').slice(0,10000):[];
  try{
   const raw=JSON.parse((window.DiscoverStorage||localStorage).getItem(KEY)||'null');if(raw){
-   saved.autoNew=raw.automationVersion===1?raw.autoNew!==false:true;saved.isbnDone=Object.fromEntries(Object.entries(raw.isbnDone||{}).filter(([key,isbn])=>key.length<=2000&&typeof isbn==='string'&&/^(?:[0-9]{9}[0-9X]|[0-9]{13})$/.test(isbn)).slice(0,10000));saved.disabledRuns=strings(raw.disabledRuns).filter(validID);for(const k of ['done','autoDone','reviewed'])saved[k]=strings(raw[k]);saved.job=validID(raw.job)?raw.job:null;saved.history=strings(raw.history).filter(validID).slice(-1000);
+   saved.autoNew=raw.automationVersion===1?raw.autoNew!==false:true;saved.disabledRuns=strings(raw.disabledRuns).filter(validID);for(const k of ['done','autoDone','reviewed'])saved[k]=strings(raw[k]);saved.job=validID(raw.job)?raw.job:null;saved.history=strings(raw.history).filter(validID).slice(-1000);
    if(raw.processed&&typeof raw.processed==='object')for(const [id,list] of Object.entries(raw.processed))if(validID(id))saved.processed[id]=strings(list).slice(0,5);
    if(raw.held&&typeof raw.held==='object')for(const [key,n] of Object.entries(raw.held))if(Number.isInteger(n)&&n>=0&&n<=100)saved.held[key]=n;
    if(raw.itemKeys&&typeof raw.itemKeys==='object')for(const [id,keys] of Object.entries(raw.itemKeys))if(validID(id)&&keys&&typeof keys==='object')saved.itemKeys[id]=Object.fromEntries(Object.entries(keys).filter(([k,v])=>typeof v==='string'&&k.length<1000&&v.length<1000).slice(0,5));if(raw.identityVersion!==2&&saved.job)delete saved.processed[saved.job];
@@ -36,8 +36,7 @@
  const findBook=item=>PersonalLibrary.books.find(b=>[b.title,b.rawTitle,PersonalLibrary.entry(b.id)?.title,...(b.aliases||[])].filter(Boolean).some(title=>identity({title,author:b.author})===identity(item)));
  const itemKey=item=>saved.itemKeys[job?.id]?.[identity(item)]||(findBook(item)?identity(findBook(item)):identity(item));
  function hasAutomatic(assignment,id=null){return PersonalLibrary.books.some(b=>(!id||b.id===id)&&(b.automaticMetadata||[]).some(c=>c.assignment===assignment));}
- const bookISBN=b=>(b.fileMetadata||[]).flatMap(r=>r.isbns||[])[0]||'';
- const eligible=b=>!saved.autoDone.includes(identity(b))||b.metadataDetailsVersion<BookDetails.VERSION||Boolean(bookISBN(b)&&saved.isbnDone[identity(b)]!==bookISBN(b));
+ const eligible=b=>!saved.autoDone.includes(identity(b))||b.metadataDetailsVersion<BookDetails.VERSION;
  function buttons(){
   const active=job&&['running','pausing'].includes(job.state),q=saved.queue,pending=q?.remaining.length>0,hasNew=PersonalLibrary.books.some(eligible);
   $('enrich-library').disabled=busy||advancing||active||Boolean(saved.job&&!job)||!PersonalLibrary.loaded||Boolean(pending)||!hasNew;
@@ -60,7 +59,7 @@
   applying=true;
   try{
    const result=updates.length?PersonalLibrary.assignAutomatic(updates):{persistent:true,added:0};
-   for(const item of finished){processed.push(item.key);if(item.owned&&!saved.autoDone.includes(item.key))saved.autoDone.push(item.key);const checked=PersonalLibrary.books.find(b=>identity(b)===item.key);if(checked&&bookISBN(checked)&&job.items.some(source=>itemKey(source)===item.key&&source.isbn===bookISBN(checked)))saved.isbnDone[item.key]=bookISBN(checked);
+   for(const item of finished){processed.push(item.key);if(item.owned&&!saved.autoDone.includes(item.key))saved.autoDone.push(item.key);
     const q=saved.queue;if(q&&q.id===(job.assignment||job.id)){const index=q.remaining.indexOf(item.key);if(index>=0){q.remaining.splice(index,1);if(!item.owned)q.skipped++;}else if(!item.owned&&q.remaining.length)unresolved=true;}
    }
    if(unresolved){saved.queue.paused=true;notice='This lookup could not be reconciled to your shelf. Your progress is kept; no repeated lookup was started.';}saved.processed[job.id]=job.items.every(item=>item.state==='done')?['*']:processed;
@@ -79,12 +78,12 @@
   const q=saved.queue,ownQueue=q&&q.id===(job.assignment||job.id),total=ownQueue?q.total:job.items.length,done=ownQueue?q.total-q.remaining.length-q.skipped:completed.length;
   const count=PersonalLibrary.books.reduce((n,b)=>n+(b.automaticMetadata?.length||0),0);
   $('batch-progress').hidden=false;$('batch-progress').max=total||1;$('batch-progress').value=done+(ownQueue?q.skipped:0);
-  const stateText=job.message||(ownQueue&&q.paused&&q.remaining.length?'Paused. Your place is saved.':ownQueue&&!q.remaining.length?'Online checks finished. Books without supported details remain unclassified; inspect their lookup results below.':job.state==='complete'?'These results are ready.':'Finding the details between the lines…');
+  const stateText=job.message||(ownQueue&&q.paused&&q.remaining.length?'Paused. Your place is saved.':ownQueue&&!q.remaining.length?'Your shelf is ready. Uncertain details can be reviewed whenever you like.':job.state==='complete'?'These results are ready.':'Finding the details between the lines…');
   $('batch-status').textContent=notice||`${done} of ${total} books checked · ${count} automatic labels on your shelf. ${ownQueue&&q.skipped?q.skipped+' unavailable books skipped. ':''}${stateText}`;
   const results=$('batch-results');results.replaceChildren();
   for(const item of job.items){
    const row=document.createElement('div');row.className='batch-book';const title=document.createElement('strong');title.textContent=item.title;const info=document.createElement('span');info.textContent=item.author+' · '+(item.state==='done'?'Checked':item.state==='running'?'Looking up…':'Waiting');row.append(title,info);
-   const book=findBook(item),held=saved.held[itemKey(item)]||0;const matched=(item.report?.candidates||[]).filter(c=>c.identityMatched);if(item.state==='done'&&item.report){const outcome=document.createElement('small');outcome.textContent=!matched.length?'No matching catalogue record found.':!matched.some(c=>c.description)?'Matched a catalogue record, but no description was available for AI extraction.':'Matched source descriptions were checked; only supported labels can be applied.';row.append(outcome);const retry=document.createElement('button');retry.type='button';retry.className='text-button';retry.textContent='Recheck online';retry.disabled=!book||Boolean(saved.queue?.remaining.length)||['running','pausing','paused'].includes(job.state);retry.onclick=()=>recheck(book).catch(error=>{notice=error.message;render();});row.append(retry);}
+   const book=findBook(item),held=saved.held[itemKey(item)]||0;
    if(item.report){const review=document.createElement('button');review.type='button';review.className='text-button';review.textContent=held?'Optional details and sources ↗':'View details and sources ↗';review.disabled=!book;if(!book)review.textContent='No longer on your shelf';review.onclick=()=>{try{MetadataReview.show(item.report);$('metadata-review-body').scrollIntoView({behavior:'smooth',block:'start'});}catch(e){notice=e.message;render();}};row.append(review);}
    if(book&&job.automatic&&hasAutomatic(job.assignment||job.id,book.id)){const undo=document.createElement('button');undo.type='button';undo.className='text-button';undo.textContent='Undo automatic labels for this book';undo.onclick=()=>undoLabels(job.assignment||job.id,book.id);row.append(undo);}
    if(item.report?.classificationStatus){const note=document.createElement('small');note.textContent=item.report.classificationStatus;row.append(note);}results.append(row);
@@ -102,7 +101,7 @@
    if(!q.remaining.length){persist();render();return;}
    const books=q.remaining.slice(0,5).map(key=>owned.get(key));
    const previous=Object.values(saved.itemKeys[q.currentJob]||{}).sort().join('\n'),next=books.map(identity).sort().join('\n');if(job?.state==='complete'&&job.id===q.currentJob&&previous&&previous===next)throw Error('The completed lookup could not advance this queue. Processing paused to avoid repeating it. Your earlier progress is kept.');
-   await configure(q.useAI);job=await request('jobs',{books:books.map(b=>({title:b.rawTitle||b.title,author:b.author,isbn:bookISBN(b)})),useAI:q.useAI,automatic:true,cachedOpenLibrary:q.large&&!books.some(b=>b.fileMetadata?.length),assignment:q.id});
+   await configure(q.useAI);job=await request('jobs',{books:books.map(b=>({title:b.rawTitle||b.title,author:b.author})),useAI:q.useAI,automatic:true,cachedOpenLibrary:q.large,assignment:q.id});
    if(job.automatic!==true)throw Error('Restart Discover to enable automatic assignments before continuing.');saved.itemKeys[job.id]=Object.fromEntries(books.map(b=>[identity({title:b.rawTitle||b.title,author:b.author}),identity(b)]));saved.job=job.id;q.currentJob=job.id;persist();notice='';render();schedule();
   };
   try{if(navigator.locks)await navigator.locks.request('discover-enrichment-queue'+(window.DiscoverStorage?.scope||''),start);else await start();}
@@ -131,8 +130,6 @@
    render();schedule();
   }catch(e){if(saved.queue)saved.queue.paused=true;persist();notice=e.message;$('batch-status').textContent=notice;}finally{busy=false;buttons();}
  }
- async function recheck(book){if(!book)throw Error('Confirm this book’s title and author first.');if(busy||advancing||saved.queue?.remaining.length||job&&['running','pausing','paused'].includes(job.state))throw Error('Finish or resume the current metadata queue before starting another lookup.');const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');saved.queue={id,remaining:[identity(book)],total:1,skipped:0,currentJob:null,paused:false,large:false,useAI:$('batch-use-ai').checked};persist();await nextChunk();if(saved.queue.paused&&notice)throw Error(notice);}
- window.DiscoverEnrichment={recheck:id=>recheck(PersonalLibrary.books.find(b=>b.id===id))};
  $('batch-pause').onclick=()=>control('pause');$('batch-resume').onclick=()=>control('resume');$('batch-undo').onclick=()=>undoLabels(job.assignment||job.id);
  $('batch-history').onchange=async e=>{clearTimeout(poll);clearTimeout(nextTimer);saved.job=e.target.value;persist();await refresh();};
  window.addEventListener('metadata-reviewed',()=>{if(!applying)render();});

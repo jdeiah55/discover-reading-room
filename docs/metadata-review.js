@@ -8,7 +8,7 @@
  let current=null;
  const text=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
  const keyTitle=s=>BookCore.normalize(String(s).replace(/\s*\([^)]*(?:#\d|book\s*\d)[^)]*\)\s*$/i,''));
- const same=(a,b)=>keyTitle(a.title)===keyTitle(b.title)&&BookCore.normalize(a.author).replace(/\b(?:[a-z]\s+)+[a-z]\b/g,m=>m.replace(/\s/g,''))===BookCore.normalize(b.author).replace(/\b(?:[a-z]\s+)+[a-z]\b/g,m=>m.replace(/\s/g,''));
+ const same=(a,b)=>keyTitle(a.title)===keyTitle(b.title)&&BookCore.normalize(a.author)===BookCore.normalize(b.author);
  const safeSource=s=>{try{const u=new URL(s);return u.protocol==='https:'&&['openlibrary.org','books.google.com'].includes(u.hostname)&&!u.username&&!u.password?u.href:null;}catch{return null;}};
  const categoryMap={genre:'genres',setting:'atmospheres',trope:'tropes',role:'dynamics',relationship:'relationships'};
  function prepare(report){

@@ -4,7 +4,7 @@
  const series=typeof module!=='undefined'?require('./series.js'):root.BookSeries;
  const norm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
  const canonical=value=>value==='Standalone within a series'?'Interconnected standalones':value;
- const auditOK=a=>!a||['verified-direct','supported-summary','catalog-stated','reader-corrected','file-declared'].includes(a.status);
+ const auditOK=a=>!a||['verified-direct','supported-summary','catalog-stated','reader-corrected'].includes(a.status);
  const direct=[{author:'H.D. Carlton',names:['Cat and Mouse','Cat and Mouse Duet','Cat & Mouse Duet'],titles:['Haunting Adeline','Hunting Adeline'],name:'Cat and Mouse Duet',type:'Duet',count:2,source:'https://www.penguinrandomhouse.com/books/814766/hunting-adeline-by-hd-carlton/',checked:'2026-10-31'}];
  for(const row of direct)if(!series.catalog.some(s=>norm(s.author)===norm(row.author)&&norm(s.name)===norm(row.name)))series.catalog.push({name:row.name,author:row.author,source:row.source,checked:row.checked,status:'source-roster-reviewed',complete:false,scope:'Confirmed two-book main story only; prequels and companions are excluded from this roster.',entries:row.titles.map((title,i)=>({title,volume:i+1,readingOrder:i+1,kind:'main novel',source:row.source,libraryIds:[],rosterOnly:true}))});
  const index=new Map();for(const row of series.catalog){const key=norm(row.author)+'|'+norm(row.name);if(!index.has(key))index.set(key,row);}
@@ -13,11 +13,11 @@
   const independentlyReadable=Boolean(book.series&&book.standaloneReadable===true&&auditOK(book.verification?.fields?.standaloneReadable));if(!known)return {known:false,type:null,count:null,minimum:null,source:null,interconnected:independentlyReadable};
   const order=index.get(norm(book.author)+'|'+norm(book.series));
   const explicit=direct.find(s=>norm(s.author)===norm(book.author)&&s.names.some(name=>norm(name)===norm(book.series)));
-  const declared=book.catalogSeriesClaim&&norm(book.catalogSeriesClaim.name)===norm(book.series)?book.catalogSeriesClaim:null;const declaredType=declared&&/\bduet$/.test(norm(declared.name))?'Duet':declared&&/\btrilogy$/.test(norm(declared.name))?'Trilogy':null;const fileType=book.fileSeriesDeclaration?.type;let type=explicit?.type||declaredType||(['Duet','Trilogy'].includes(fileType)?fileType:null),count=explicit?.count||(declaredType==='Duet'||fileType==='Duet'?2:declaredType==='Trilogy'||fileType==='Trilogy'?3:null),minimum=null;
+  const declared=book.catalogSeriesClaim&&norm(book.catalogSeriesClaim.name)===norm(book.series)?book.catalogSeriesClaim:null;const declaredType=declared&&/\bduet$/.test(norm(declared.name))?'Duet':declared&&/\btrilogy$/.test(norm(declared.name))?'Trilogy':null;let type=explicit?.type||declaredType,count=explicit?.count||(declaredType==='Duet'?2:declaredType==='Trilogy'?3:null),minimum=null;
   // Explicit author/publisher series names establish intended main-story size;
   // neither a two/three-title partial roster nor owned-copy count does.
   const trusted=order&&['author-publisher-checked','source-roster-reviewed'].includes(order.status);
-  if(explicit||declaredType||type){}
+  if(explicit||declaredType){}
   else if(trusted&&/\bduet\b/.test(norm(order.name))){type='Duet';count=2;}
   else if(trusted&&/\btrilogy\b/.test(norm(order.name))){type='Trilogy';count=3;}
   else if(trusted){const main=new Set(order.entries.filter(e=>e.kind==='main novel'&&Number.isInteger(e.volume)&&e.volume>=1&&!/\b(?:epilogue|bonus|novella|prequel|omnibus|boxset)\b/.test(norm(e.title))).map(e=>norm(e.title)));if(main.size>=4){type='Longer series';minimum=main.size;}}
